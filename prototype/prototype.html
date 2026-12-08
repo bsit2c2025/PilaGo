@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PilaGo - Digital Tricycle Queue System</title>
+    <!-- Tailwind CSS Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            DEFAULT: '#0F2042', // Deep Navy
+                            hover: '#081226',
+                            light: 'rgba(15, 32, 66, 0.08)'
+                        },
+                        secondary: {
+                            DEFAULT: '#1E88E5', // Kinetic Blue
+                            hover: '#1565C0',
+                            light: 'rgba(30, 136, 229, 0.12)'
+                        },
+                        neutral: {
+                            darkest: '#121826',
+                            dark: '#374151',
+                            muted: '#6B7280',
+                            light: '#F3F4F6',
+                            lightest: '#FFFFFF'
+                        },
+                        status: {
+                            success: '#10B981',
+                            successBg: '#F0FDC4',
+                            warning: '#F59E0B',
+                            warningBg: '#FEF3C7',
+                            error: '#EF4444',
+                            errorBg: '#FEF2F2',
+                            info: '#3B82F6',
+                            infoBg: '#EBF6FF'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ["system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"]
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Smooth transitions */
+        .page-view { transition: opacity 0.2s ease-in-out; }
+        .dashed-ticket-border {
+            background-image: linear-gradient(to right, #6B7280 50%, rgba(255, 255, 255, 0) 0%);
+            background-position: bottom;
+            background-size: 10px 1px;
+            background-repeat: repeat-x;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-[#121826] font-sans flex flex-col min-h-screen">
+
+    <!-- Top Universal Branding Bar -->
+    <header class="bg-[#0F2042] text-white shadow-md sticky top-0 z-50 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center space-x-2 cursor-pointer" onclick="showPage('landing')">
+            <!-- PilaGo Submark representation -->
+            <div class="bg-white text-[#0F2042] px-2 py-0.5 rounded font-bold text-lg flex items-center gap-1 shadow-sm">
+                <i class="fa-solid fa-motorcycle text-[#1E88E5]"></i> PG
+            </div>
+            <span class="font-bold text-xl tracking-wide">Pila<span class="text-[#1E88E5]">Go</span></span>
+        </div>
+        <div class="flex items-center space-x-3">
+            <span class="text-xs bg-[#1E88E5] px-2 py-1 rounded-full font-bold">LUCENA CITY</span>
+            <!-- Simple Dropdown mockup of available navigation targets to swap view instantly -->
+            <select id="viewSelector" onchange="showPage(this.value)" class="bg-[#1565C0] text-xs font-semibold rounded px-2 py-1 border-none outline-none text-white max-w-[120px] focus:ring-1 focus:ring-white">
+                <option value="landing">🏠 Home/Landing</option>
+                <option value="lineup">🏍️ Lineup Page</option>
+                <option value="ticketing">🎫 Tiket/Fare</option>
+                <option value="tvOnboard">📺 TV Display</option>
+                <option value="nextOnLine">🔔 Next-on-Line</option>
+                <option value="login">🔑 Sign In</option>
+                <option value="signup">✏️ Create Account</option>
+                <option value="guest">👤 Guest View</option>
+                <option value="dashboard">👮 Dispatcher</option>
+                <option value="admin">⚙️ Admin Control</option>
+            </select>
+        </div>
+    </header>
+
+    <!-- Main Dynamic Frame -->
+    <main class="flex-grow max-w-lg mx-auto w-full px-4 py-6 bg-white shadow-sm flex flex-col justify-start">
+
+        <!-- 1. LANDING PAGE -->
+        <section id="landing" class="page-view flex flex-col space-y-6">
+            <div class="text-center py-6">
+                <div class="w-16 h-16 bg-[#0F2042] text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                    <i class="fa-solid fa-motorcycle text-3xl text-[#1E88E5]"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold text-[#0F2042] tracking-tight">PilaGo Terminal</h1>
+                <p class="text-sm text-gray-500 mt-1 font-medium">Digital Tricycle Queue System</p>
+                <p class="mt-4 text-[#374151] leading-relaxed text-sm">
+                    Ayos, tapat, at mabilis na pila para sa mga biyaherong Pinoy at TODA. Iwas-singit, iwas-overcharge!
+                </p>
+            </div>
+
+            <!-- Quick Terminal Overview -->
+            <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex justify-between items-center">
+                <div>
+                    <span class="text-xs text-[#1E88E5] font-bold tracking-wider uppercase">Terminal ng Bayan</span>
+                    <h3 class="text-lg font-bold text-[#0F2042]">Lucena Public Market</h3>
+                </div>
+                <div class="text-right">
+                    <span class="block text-2xl font-black text-[#1E88E5]">42</span>
+                    <span class="text-[10px] text-gray-500 font-bold uppercase">Kasama sa Pila</span>
+                </div>
+            </div>
+
+            <!-- Main Route Navigation Grid -->
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="showPage('lineup')" class="flex flex-col items-center justify-center p-4 border border-gray-200 rounded-xl hover:border-blue-400 hover:bg-gray-50 transition text-center shadow-sm">
+                    <i class="fa-solid fa-users text-2xl text-[#1E88E5] mb-2"></i>
+                    <span class="font-bold text-sm text-[#0F2042]">Mga Nakapila</span>
+                    <span class="text-[11px] text-gray-500">Tingnan ang lineup</span>
+                </button>
+                <button onclick="showPage('ticketing')" class="flex flex-col items-center justify-center p-4 border border-gray-200 rounded-xl hover:border-blue-400 hover:bg-gray-50 transition text-center shadow-sm">
+                    <i class="fa-solid fa-ticket text-2xl text-[#1E88E5] mb-2"></i>
+                    <span class="font-bold text-sm text-[#0F2042]">Kumuha ng Tiket</span>
+                    <span class="text-[11px] text-gray-500">Kalkulahin ang pamasahe</span>
+                </button>
+                <button onclick="showPage('tvOnboard')" class="flex flex-col items-center justify-center p-4 border border-gray-200 rounded-xl hover:border-blue-400 hover:bg-gray-50 transition text-center shadow-sm">
+                    <i class="fa-solid fa-tv text-2xl text-[#1E88E5] mb-2"></i>
+                    <span class="font-bold text-sm text-[#0F2042]">TV Display Bar</span>
+                    <span class="text-[11px] text-gray-500">Boarding & Queue monitor</span>
+                </button>
+                <button onclick="showPage('nextOnLine')" class="flex flex-col items-center justify-center p-4 border border-gray-200 rounded-xl hover:border-blue-400 hover:bg-gray-50 transition text-center shadow-sm">
+                    <i class="fa-solid fa-bell text-2xl text-[#1E88E5] mb-2"></i>
+                    <span class="font-bold text-sm text-[#0F2042]">Next Driver</span>
+                    <span class="text-[11px] text-gray-500">Abiso para sa susunod</span>
+                </button>
+            </div>
+
+            <!-- Access Portals CTA -->
+            <div class="border-t border-gray-100 pt-6 flex flex-col space-y-3">
+                <button onclick="showPage('login')" class="w-full bg-[#0F2042] hover:bg-[#081226] text-white py-3 rounded-lg font-bold text-sm flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>TODA Log-In (Sari-Sari Access)</span>
+                </button>
+                <button onclick="showPage('guest')" class="w-full border border-gray-300 py-3 rounded-lg text-sm text-gray-600 font-semibold text-center bg-gray-50 hover:bg-gray-100">
+                    Siyasatin bilang Bisita / Guest Pass
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. TRICYCLE LINEUP PAGE -->
+        <section id="lineup" class="page-view hidden flex flex-col space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <div class="flex items-center space-x-2">
+                    <button onclick="showPage('landing')" class="text-gray-500 hover:text-black"><i class="fa-solid fa-arrow-left"></i></button>
+                    <h2 class="text-xl font-bold text-[#0F2042]">Kasalukuyang Pila</h2>
+                </div>
+                <span class="text-xs bg-green-100 text-green-700 font-semibold px-2.5 py-1 rounded-full"><i class="fa-solid fa-circle text-[6px] mr-1 inline-block align-middle"></i> Live</span>
+            </div>
+
+            <div class="bg-[#FEF3C7] border border-[#F59E0B] p-4 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-xs font-bold text-amber-700 uppercase">Kasalukuyang Umaalis</span>
+                    <p class="font-black text-xl text-[#0F2042]">KA-PILAGO #15</p>
+                    <p class="text-xs text-gray-600">Mang Tomas | Plate: TODA-729</p>
+                </div>
+                <div class="bg-white border border-[#F59E0B] rounded-lg px-3 py-2 text-center shadow-sm">
+                    <span class="text-[10px] text-gray-500 font-bold block uppercase">PASADA</span>
+                    <span class="text-xs bg-[#1E88E5] text-white px-2 py-0.5 rounded font-black">Centro</span>
+                </div>
+            </div>
+
+            <!-- Queue Search Filter Mockup -->
+            <div class="relative">
+                <i class="fa-solid fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                <input type="text" placeholder="Hanapin ang driver, plate #, o Pila Go No..." class="w-full pl-9 pr-4 py-2.5 border rounded-lg text-sm bg-gray-50">
+            </div>
+
+            <!-- Queue list rows -->
+            <div class="space-y-2 max-h-[350px] overflow-y-auto">
+                <!-- Row #02 -->
+                <div class="flex items-center justify-between p-3 border border-blue-200 bg-blue-50/50 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl font-extrabold text-[#0F2042] w-7">#02</span>
+                        <div>
+                            <p class="font-bold text-sm">Mang Ambo (TODA-104)</p>
+                            <p class="text-xs text-gray-500">Kargamento / Walang sakay pa</p>
+                        </div>
+                    </div>
+                    <span class="text-xs bg-[#EBF6FF] text-[#1E88E5] font-bold px-2 py-1 rounded">Standby</span>
+                </div>
+                <!-- Row #03 -->
+                <div class="flex items-center justify-between p-3 border border-gray-100 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl font-extrabold text-[#0F2042] w-7">#03</span>
+                        <div>
+                            <p class="font-bold text-sm">Kuya Lito (TODA-883)</p>
+                            <p class="text-xs text-gray-500">Pasada: Barangay Ibaba</p>
+                        </div>
+                    </div>
+                    <span class="text-xs bg-gray-100 text-gray-600 font-bold px-2 py-1 rounded">Kasunod</span>
+                </div>
+                <!-- Row #04 -->
+                <div class="flex items-center justify-between p-3 border border-gray-100 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl font-extrabold text-gray-400 w-7">#04</span>
+                        <div>
+                            <p class="font-bold text-sm">Mang Berting (TODA-409)</p>
+                            <p class="text-xs text-gray-500">Pasada: Grand Terminal</p>
+                        </div>
+                    </div>
+                    <span class="text-xs bg-gray-100 text-gray-600 font-bold px-2 py-1 rounded">Naka-pila</span>
+                </div>
+                <!-- Row #05 -->
+                <div class="flex items-center justify-between p-3 border border-gray-100 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl font-extrabold text-gray-400 w-7">#05</span>
+                        <div>
+                            <p class="font-bold text-sm">Kuya Bobby (TODA-301)</p>
+                            <p class="text-xs text-gray-500">Pasada: Palengke / Plaza</p>
+                        </div>
+                    </div>
+                    <span class="text-xs bg-gray-100 text-gray-600 font-bold px-2 py-1 rounded">Naka-pila</span>
+                </div>
+            </div>
+
+            <!-- Sub Text Info -->
+            <p class="text-[11px] text-gray-500 text-center font-medium">Bago ang pila bawat 15-20 minuto depende sa dating ng pasahero.</p>
+        </section>
+
+        <!-- 3. GUEST PAGE -->
+        <section id="guest" class="page-view hidden flex flex-col space-y-4">
+            <div class="flex items-center space-x-2 border-b pb-3">
+                <button onclick="showPage('landing')" class="text-gray-500 hover:text-black"><i class="fa-solid fa-arrow-left"></i></button>
+                <h2 class="text-xl font-bold text-[#0F2042]">Bisita / Commuter Dashboard</h2>
+            </div>
+
+            <div class="text-center py-4">
+                <span class="inline-block px-3 py-1 bg-gray-100 text-gray-700 font-bold text-xs rounded-full uppercase tracking-wide">Para sa mga Sumasakay</span>
+                <p class="text-sm text-gray-500 mt-1">Suriin ang terminal estimates nang hindi kailangang mag-log in.</p>
+            </div>
+
+            <!-- Interactive quick metrics -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-[#F9FAFB] border border-gray-200 p-4 rounded-xl shadow-sm text-center">
+                    <span class="text-2xl font-black text-[#1E88E5]">6 mins</span>
+                    <p class="text-xs text-gray-500 font-semibold mt-1">Karaniwang Antay</p>
+                </div>
+                <div class="bg-[#F9FAFB] border border-gray-200 p-4 rounded-xl shadow-sm text-center">
+                    <span class="text-2xl font-black text-[#0F2042]">₱15.00</span>
+                    <p class="text-xs text-gray-500 font-semibold mt-1">Simulang Pamasahe</p>
+                </div>
+            </div>
+
+            <!-- Commuter alert bulletin -->
+            <div class="bg-[#FEF2F2] border border-red-200 rounded-xl p-4 flex gap-3">
+                <i class="fa-solid fa-triangle-exclamation text-red-600 text-lg mt-0.5"></i>
+                <div>
+                    <h4 class="font-bold text-sm text-red-900">May ambon o mahinang ulan</h4>
+                    <p class="text-xs text-red-700 leading-relaxed mt-0.5">Asahan ang bahagyang bagal sa pag-ikot ng mga tricycle, pero tuloy ang tapat na pila.</p>
+                </div>
+            </div>
+
+            <!-- Action panel -->
+            <button onclick="showPage('ticketing')" class="w-full bg-[#1E88E5] text-white font-bold py-3.5 rounded-xl text-center shadow">
+                Kalkulahin ang Pamasahe ng Biyahi (Go!)
+            </button>
+        </section>
+
+        <!-- 4. TICKETING PAGE -->
+        <section id="ticketing" class="page-view hidden flex flex-col space-y-4">
+            <div class="flex items-center space-x-2 border-b pb-3">
+                <button onclick="showPage('landing')" class="text-gray-500 hover:text-black"><i class="fa-solid fa-arrow-left"></i></button>
+                <h2 class="text-xl font-bold text-[#0F2042]">Kalkulahin ang Pamasahe</h2>
+            </div>
+
+            <!-- Route and Passenger Selection -->
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Destinasyon (Saan ka pupunta?)</label>
+                    <select class="w-full p-3 border rounded-lg bg-gray-50 text-sm font-semibold text-gray-800 focus:border-[#1E88E5] focus:outline-none">
+                        <option value="centro">Centro / Town Proper (₱25.00)</option>
+                        <option value="ibaba">Barangay Ibaba (₱15.00)</option>
+                        <option value="grand">Grand Terminal (₱30.00)</option>
+                        <option value="plaza">Plaza / Church Area (₱15.00)</option>
+                        <option value="school">City High School (₱20.00)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Uri ng Pasahero</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="flex items-center justify-between p-3 border border-blue-400 bg-blue-50 rounded-lg cursor-pointer">
+                            <span class="text-sm font-bold text-[#0F2042]">Regular</span>
+                            <input type="radio" name="pax_type" value="regular" checked class="text-[#1E88E5]">
+                        </label>
+                        <label class="flex items-center justify-between p-3 border border-gray-200 rounded-lg cursor-pointer">
+                            <span class="text-sm font-bold text-gray-600">Diskwento <span class="text-[10px] block text-blue-600">PWD / Senior / Stud</span></span>
+                            <input type="radio" name="pax_type" value="discount" class="text-[#1E88E5]">
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Bilang ng Sasakay</label>
+                    <div class="flex items-center justify-between border rounded-lg p-2.5 bg-gray-50">
+                        <button class="bg-gray-200 hover:bg-gray-300 rounded px-4 py-1.5 font-black text-lg">-</button>
+                        <span id="paxCount" class="font-extrabold text-lg text-[#0F2042]">1</span>
+                        <button class="bg-gray-200 hover:bg-gray-300 rounded px-4 py-1.5 font-black text-lg">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Digital ticket mock image based on custom ticket specs -->
+            <div class="bg-white border-2 border-gray-300 rounded-xl p-5 shadow-lg relative flex flex-col space-y-3 mt-4">
+                <div class="dashed-ticket-border pb-3 flex justify-between items-center text-xs text-gray-500 font-extrabold tracking-wider uppercase">
+                    <span>PilaGo DIGITAL TICKET</span>
+                    <span class="text-[#1E88E5]">GEN-TKT</span>
+                </div>
+                <div class="text-center py-2">
+                    <span class="text-[11px] font-bold text-[#1E88E5] block">TICKET NUMBER</span>
+                    <span class="font-black text-2xl text-[#0F2042] tracking-wider uppercase">PG-2026-1029</span>
+                </div>
+                <!-- Mini QR Code Placeholder -->
+                <div class="flex justify-center my-1.5">
+                    <div class="w-32 h-32 bg-gray-50 border-2 border-[#0F2042] rounded-lg p-2 flex flex-col justify-center items-center">
+                        <i class="fa-solid fa-qrcode text-6xl text-[#0F2042] mb-1"></i>
+                        <span class="text-[9px] font-bold text-gray-500 uppercase">I-SCAN SA TERMINAL</span>
+                    </div>
+                </div>
+                <!-- Ticket details in local Taglish font layout -->
+                <div class="text-xs flex flex-col space-y-1 bg-gray-50 p-3 rounded border">
+                    <div class="flex justify-between font-semibold"><span>Rutang Biyahe:</span> <span class="font-bold text-[#0F2042]">Terminal to Centro</span></div>
+                    <div class="flex justify-between font-semibold"><span>Halaga ng Pamasahe:</span> <span class="font-black text-red-600 text-sm">₱25.00</span></div>
+                    <div class="flex justify-between font-semibold"><span>Oras ng Pila:</span> <span class="font-bold">10:45 AM (Today)</span></div>
+                    <div class="flex justify-between font-semibold"><span>Pasahero:</span> <span class="font-bold">1 Regular</span></div>
+                </div>
+                <!-- Bottom Perforation indicator (using simple visual cuts) -->
+                <div class="text-center text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-2 border-t pt-3 border-dashed">
+                    ✦ Ipakita sa Driver bago sumakay ✦
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. TV ON BOARD (PUBLIC DISPLAY) -->
+        <section id="tvOnboard" class="page-view hidden flex flex-col space-y-4">
+            <div class="flex items-center space-x-2 border-b pb-3">
+                <button onclick="showPage('landing')" class="text-gray-500 hover:text-black"><i class="fa-solid fa-arrow-left"></i></button>
+                <h2 class="text-xl font-bold text-[#0F2042]">TV Public Monitor</h2>
+            </div>
+
+            <div class="text-center bg-[#0F2042] text-white p-4 rounded-xl flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-black tracking-wide">BIYAHE NA!</h3>
+                    <p class="text-xs text-gray-300">Sumakay sa tamang Tricycle</p>
+                </div>
+                <div class="animate-pulse bg-green-500 text-white font-bold text-xs px-2.5 py-1 rounded-full uppercase">Live Update</div>
+            </div>
+
+            <!-- Big Screen layout mocking high visibility -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-[#FEF3C7] border-2 border-[#F59E0B] rounded-xl p-4 text-center">
+                    <span class="text-xs font-bold text-amber-700 block uppercase">BOARDING NA</span>
+                    <span class="text-3xl font-black text-[#0F2042] block my-1">#15</span>
+                    <span class="text-[11px] font-bold text-gray-600 block bg-white py-1 rounded shadow-sm border">TODA-729</span>
+                </div>
+                <div class="bg-green-50 border-2 border-green-300 rounded-xl p-4 text-center">
+                    <span class="text-xs font-bold text-green-700 block uppercase">SUSUNOD</span>
+                    <span class="text-3xl font-black text-[#0F2042] block my-1">#16</span>
+                    <span class="text-[11px] font-bold text-gray-600 block bg-white py-1 rounded shadow-sm border">TODA-104</span>
+                </div>
+            </div>
+
+            <!-- Live departure log -->
+            <div>
+                <h3 class="text-sm font-bold uppercase tracking-wider text-gray-500 mb-2">Kamakailang Umalis (Departed)</h3>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between p-3 border rounded-lg bg-gray-50">
+                        <div class="flex items-center space-x-3">
+                            <span class="font-extrabold text-[#0F2042]">#14</span>
+                            <span class="font-bold text-sm">Mang Ambo (TODA-104)</span>
+                        </div>
+                        <span class="text-xs text-gray-400 font-semibold">Umalis 10:41 AM</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 border rounded-lg bg-gray-50">
+                        <div class="flex items-center space-x-3">
+                            <span class="font-extrabold text-[#0F2042]">#13</span>
+                            <span class="font-bold text-sm">Kuya Lito (TODA-883)</span>
+                        </div>
+                        <span class="text-xs text-gray-400 font-semibold">Umalis 10:30 AM</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. NEXT ON LINE PAGE -->
+        <section id="nextOnLine" class="page-view hidden flex flex-col space-y-5">
+            <div class="flex items-center space-x-2 border-b pb-3">
+                <button onclick="showPage('landing')" class="text-gray-500 hover:text-black"><i class="fa-solid fa-arrow-left"></i></button>
+                <h2 class="text-xl font-bold text-[#0F2042]">Next On Line Alert</h2>
+            </div>
+
+            <div class="text-center py-4">
+                <span class="px-3.5 py-1 bg-[#1E88E5] text-white font-extrabold text-xs rounded-full uppercase tracking-wider animate-bounce">TOWARDS BOARDING</span>
+                <h1 class="text-3xl font-black text-[#0F2042] mt-3">SINO ANG SUSUNOD?</h1>
+                <p class="text-sm text-gray-500 mt-1">Mga driver na handa nang tawagin sa pila.</p>
+            </div>
+
+            <!-- Screen specifically for Drivers waiting to see their position in giant typography -->
+            <div class="bg-[#0F2042] text-white rounded-2xl p-6 text-center space-y-4 shadow-xl">
+                <div>
+                    <span class="text-xs text-[#1E88E5] font-bold tracking-widest uppercase block">READY NA DRIVER</span>
+                    <h2 class="text-5xl font-black tracking-tight my-2">#02</h2>
+                    <span class="inline-block bg-[#1E88E5] text-white font-black px-4 py-1.5 rounded-lg text-lg border border-white/20">MANG AMBO</span>
+                </div>
+                <div class="border-t border-white/10 pt-4 flex justify-around text-sm">
+                    <div>
+                        <span class="text-xs text-gray-400 block font-semibold">PLATE NUMBER</span>
+                        <span class="font-bold text-base">TODA-104</span>
+                    </div>
+                    <div class="border-l border-white/10 h-8 self-center"></div>
+                    <div>
+                        <span class="text-xs text-gray-400 block font-semibold">EST. WAIT TIME</span>
+                        <span class="font-bold text-base text-yellow-400 font-extrabold">2-4 mins</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border rounded-xl bg-gray-50 text-center text-sm font-medium leading-relaxed">
+                <p class="text-[#374151]"><i class="fa-solid fa-bullhorn text-blue-600 mr-2"></i> Paki-ayos ang tricycle sa exit bay kapag lumitaw ang iyong numero.</p>
+            </div>
+        </section>
+
+        <!-- 7. LOGIN PAGE -->
+        <section id="login" class="page-view hidden flex flex-col space-y-5">
+            <div class="text-center">
+                <h2 class="text-2xl font-black text-[#0F2042]">TODA Access Sign-In</h2>
+                <p class="text-xs text-gray-500 mt-1">Sari-Sari access para sa mga officers, drivers, at admin.</p>
+            </div>
+
+            <form onsubmit="event.preventDefault(); showPage('dashboard');" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Mobile Number o Driver ID</label>
+                    <input type="text" placeholder="Halimbawa: 09123456789 o TODA-123" class="w-full p-3 border rounded-lg text-sm bg-gray-50 focus:border-[#1E88E5] focus:outline-none">
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide">6-Digit Pin / Password</label>
+                        <a href="#" class="text-xs font-bold text-[#1E88E5] hover:underline">Nakalimutan?</a>
+                    </div>
+                    <input type="password" placeholder="••••••" class="w-full p-3 border rounded-lg text-sm bg-gray-50 focus:border-[#1E88E5] focus:outline-none">
+                </div>
+
+                <!-- Remember Me and Terms & Conditions Row -->
+                <div class="flex items-center justify-between py-1">
+                    <label class="flex items-center text-xs font-semibold text-gray-600 cursor-pointer">
+                        <input type="checkbox" class="mr-2 h-4 w-4 rounded text-[#1E88E5]">
+                        Tandaan ako
+                    </label>
+                </div>
+
+                <button type="submit" class="w-full bg-[#0F2042] text-white font-bold py-3.5 rounded-lg text-center hover:bg-[#081226] transition shadow">
+                    I-Log in (Buksan ang System)
+                </button>
+            </form>
+
+            <div class="text-center border-t border-gray-100 pt-5">
+                <p class="text-xs text-gray-500 font-semibold">Wala pang account? <span onclick="showPage('signup')" class="text-[#1E88E5] hover:underline cursor-pointer">Mag-rehistro rito</span></p>
+            </div>
+        </section>
+
+        <!-- 8. SIGN UP PAGE -->
+        <section id="signup" class="page-view hidden flex flex-col space-y-4">
+            <div class="text-center">
+                <h2 class="text-2xl font-black text-[#0F2042]">TODA Registry Sign-Up</h2>
+                <p class="text-xs text-gray-500 mt-1">Maging kasapi ng digital pila system ngayon.</p>
+            </div>
+
+            <form onsubmit="event.preventDefault(); showPage('login');" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Pangalan (Full Name)</label>
+                    <input type="text" placeholder="Halimbawa: Juan dela Cruz" class="w-full p-3 border rounded-lg text-sm bg-gray-50 focus:border-[#1E88E5] focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">TODA Branch Code</label>
+                        <select class="w-full p-3 border rounded-lg bg-gray-50 text-sm font-semibold text-gray-800">
+                            <option value="lucena">Lucena TODA</option>
+                            <option value="dalahican">Dalahican TODA</option>
+                            <option value="ibabad">Ibaba TODA</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Plaka ng Tricycle</label>
+                        <input type="text" placeholder="TODA-104" class="w-full p-3 border rounded-lg text-sm bg-gray-50 focus:border-[#1E88E5] focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Mobile Number</label>
+                    <input type="tel" placeholder="09xxxxxxxxx" class="w-full p-3 border rounded-lg text-sm bg-gray-50 focus:border-[#1E88E5] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-1">Gumawa ng 6-Digit Pin</label>
+                    <input type="password" placeholder="••••••" class="w-full p-3 border rounded-lg text-sm bg-gray-50 focus:border-[#1E88E5] focus:outline-none">
+                </div>
+
+                <div class="text-xs text-gray-500 leading-relaxed py-1.5 flex gap-2">
+                    <input type="checkbox" required class="h-4 w-4 mt-0.5 text-[#1E88E5]">
+                    <span>Sumasang-ayon ako na sumunod sa patakaran ng PilaGo terminal at transparent ticketing.</span>
+                </div>
+
+                <button type="submit" class="w-full bg-[#1E88E5] text-white font-bold py-3.5 rounded-lg text-center hover:bg-[#1565C0] transition shadow">
+                    I-rehistro ang Account (Create Account)
+                </button>
+            </form>
+
+            <div class="text-center border-t border-gray-100 pt-4">
+                <p class="text-xs text-gray-500 font-semibold">Mayroon ka nang account? <span onclick="showPage('login')" class="text-[#0F2042] hover:underline cursor-pointer">Mag-sign in dito</span></p>
+            </div>
+        </section>
+
+        <!-- 9. OFFICER/DISPATCHER DASHBOARD PAGE -->
+        <section id="dashboard" class="page-view hidden flex flex-col space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-user-gear text-lg text-[#0F2042]"></i>
+                    <h2 class="text-lg font-bold text-[#0F2042]">Dispatcher Hub</h2>
+                </div>
+                <div class="bg-blue-50 text-xs px-2.5 py-1 rounded-full font-bold text-[#1E88E5]">TODA-OFFICER</div>
+            </div>
+
+            <!-- Terminal stats dynamic view -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="bg-gray-50 p-2 rounded text-center border">
+                    <span class="text-sm font-bold block">PILA</span>
+                    <span class="text-xl font-black text-[#0F2042]">18</span>
+                </div>
+                <div class="bg-gray-50 p-2 rounded text-center border">
+                    <span class="text-sm font-bold block">ACTIVE</span>
+                    <span class="text-xl font-black text-[#1E88E5]">12</span>
+                </div>
+                <div class="bg-gray-50 p-2 rounded text-center border">
+                    <span class="text-sm font-bold block">PASADA</span>
+                    <span class="text-xl font-black text-green-600">45</span>
+                </div>
+            </div>
+
+            <div class="border-t pt-3 flex flex-col space-y-3">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide">KASALUKUYANG KILOS SA TERMINAL</h3>
+
+                <!-- Active Card for rank 1 with actions -->
+                <div class="border-2 border-[#F59E0B] rounded-xl p-4 space-y-4 bg-amber-50/30">
+                    <div class="flex justify-between items-center pb-2 border-b">
+                        <span class="font-black text-[#0F2042]"><i class="fa-solid fa-circle-exclamation text-amber-500 mr-1.5"></i> #01 SA PILA</span>
+                        <span class="text-xs font-black uppercase text-amber-700 bg-[#FEF3C7] px-2 py-0.5 rounded">KASADO NA</span>
+                    </div>
+                    <div>
+                        <p class="font-bold text-sm text-[#121826]">Mang Tomas (TODA-729)</p>
+                        <p class="text-xs text-gray-500">Pasada: Centro/Bayan (Est: Handang umalis na)</p>
+                    </div>
+                    <!-- Double Action button panel with primary label taglish based on DESIGN.md -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button class="bg-[#10B981] hover:bg-emerald-600 text-white font-bold py-3 rounded-lg text-xs tracking-wider uppercase transition">
+                            <i class="fa-solid fa-play mr-1"></i> I-Biyahe na (GO)
+                        </button>
+                        <button class="border border-[#EF4444] text-[#EF4444] font-bold py-3 rounded-lg text-xs tracking-wider uppercase hover:bg-red-50 transition">
+                            <i class="fa-solid fa-xmark mr-1"></i> Nilampasan (Skip)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Active Card for rank 2 -->
+                <div class="border rounded-xl p-4 flex justify-between items-center bg-gray-50">
+                    <div>
+                        <span class="font-black text-[#0F2042]">#02 SA PILA</span>
+                        <p class="font-bold text-sm">Mang Ambo (TODA-104)</p>
+                        <p class="text-xs text-[#6B7280]">Status: Standby</p>
+                    </div>
+                    <button class="bg-[#1E88E5] text-white font-semibold py-1.5 px-3 rounded text-xs">I-Kasado</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 10. ADMIN/SETTING VIEW -->
+        <section id="admin" class="page-view hidden flex flex-col space-y-4">
+            <div class="flex items-center space-x-2 border-b pb-3">
+                <button onclick="showPage('landing')" class="text-gray-500 hover:text-black"><i class="fa-solid fa-arrow-left"></i></button>
+                <h2 class="text-xl font-bold text-[#0F2042]">Super Admin Dashboard</h2>
+            </div>
+
+            <!-- Terminal metrics toggle -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide">Mga Setting ng Terminal</h3>
+
+                <!-- Grid selection configurations based on Philippine fare policies -->
+                <div class="p-4 border rounded-xl space-y-4 bg-[#F9FAFB]">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="font-bold text-sm">Fare Matrix (Pamasahe)</p>
+                            <p class="text-xs text-gray-500 font-medium">Bago ang standard minimum rates</p>
+                        </div>
+                        <input type="number" value="15.00" class="w-20 p-1.5 border rounded text-right font-extrabold text-[#0F2042]">
+                    </div>
+
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="font-bold text-sm">Diskwento (Student/PWD/Senior)</p>
+                            <p class="text-xs text-gray-500 font-medium font-medium">Ilang porsyento ang kaltas</p>
+                        </div>
+                        <input type="text" value="20%" class="w-20 p-1.5 border rounded text-right font-extrabold text-[#0F2042]">
+                    </div>
+
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="font-bold text-sm">Max na Sakay bawat Pila</p>
+                            <p class="text-xs text-gray-500 font-medium font-medium">Kapasidad bawat tricycle</p>
+                        </div>
+                        <input type="number" value="5" class="w-20 p-1.5 border rounded text-right font-extrabold text-[#0F2042]">
+                    </div>
+                </div>
+
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mt-4">Mga Aktibong Operator (Lucena TODA)</h3>
+                <!-- Simple Member / TODA Registry list view -->
+                <div class="space-y-2 max-h-[220px] overflow-y-auto">
+                    <div class="flex justify-between items-center p-3 border rounded-lg bg-gray-50">
+                        <div>
+                            <p class="font-bold text-sm">Lucena TODA District 1</p>
+                            <p class="text-[10px] text-gray-500">Officer-in-charge: Kapitana Cora</p>
+                        </div>
+                        <span class="text-xs font-bold text-[#1E88E5]">88 Drivers</span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 border rounded-lg bg-gray-50">
+                        <div>
+                            <p class="font-bold text-sm">Lucena TODA District 2</p>
+                            <p class="text-[10px] text-gray-500">Officer-in-charge: Mang Roger</p>
+                        </div>
+                        <span class="text-xs font-bold text-[#1E88E5]">114 Drivers</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Global Footer nav standard mobile dashboard visual support -->
+    <footer class="bg-white border-t border-gray-200 sticky bottom-0 z-50 flex justify-around py-3.5 px-2 text-gray-500 text-xs">
+        <button onclick="showPage('landing')" id="nav-landing" class="flex flex-col items-center gap-1 font-bold text-[#1E88E5]">
+            <i class="fa-solid fa-home text-lg"></i>
+            <span>Bayan</span>
+        </button>
+        <button onclick="showPage('lineup')" id="nav-lineup" class="flex flex-col items-center gap-1 font-semibold">
+            <i class="fa-solid fa-list-ol text-lg"></i>
+            <span>Pila</span>
+        </button>
+        <button onclick="showPage('ticketing')" id="nav-ticketing" class="flex flex-col items-center gap-1 font-semibold">
+            <i class="fa-solid fa-ticket text-lg"></i>
+            <span>Tiket</span>
+        </button>
+        <button onclick="showPage('dashboard')" id="nav-dashboard" class="flex flex-col items-center gap-1 font-semibold">
+            <i class="fa-solid fa-user-gear text-lg"></i>
+            <span>Admin</span>
+        </button>
+    </footer>
+
+    <!-- Interactive script to emulate Single Page Application on one container page view toggle -->
+    <script>
+        function showPage(pageId) {
+            // Hide all views first
+            const views = document.querySelectorAll('.page-view');
+            views.forEach(view => {
+                view.classList.add('hidden');
+            });
+
+            // Show current targeting target ID view
+            const activePage = document.getElementById(pageId);
+            if (activePage) {
+                activePage.classList.remove('hidden');
+            }
+
+            // Sync navigation selectors & active top bar toggle highlight color
+            const selectEl = document.getElementById('viewSelector');
+            if (selectEl) {
+                selectEl.value = pageId;
+            }
+
+            // Simple Nav-highlight update state logic for user visual cue feedback
+            const buttons = document.querySelectorAll('footer button');
+            buttons.forEach(btn => {
+                btn.classList.remove('text-[#1E88E5]', 'font-bold');
+                btn.classList.add('text-gray-500', 'font-semibold');
+            });
+            const activeNav = document.getElementById('nav-' + pageId);
+            if (activeNav) {
+                activeNav.classList.remove('text-gray-500', 'font-semibold');
+                activeNav.classList.add('text-[#1E88E5]', 'font-bold');
+            }
+        }
+
+        // Show page landing view natively initially
+        document.addEventListener('DOMContentLoaded', () => {
+            showPage('landing');
+        });
+    </script>
+</body>
+</html>
