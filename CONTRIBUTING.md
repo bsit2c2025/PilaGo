@@ -101,19 +101,12 @@ Frontend runs at: `http://localhost:5173`
 
 ---
 
-## 👥 Default Test Accounts
+## 👥 Local Demo Account
 
-Use these accounts seeded by `python manage.py seed_data` to test the system:
-
-| Role | Username | Password | Purpose |
-|---|---|---|---|
-| **Passenger (Regular)** | `passenger_maria` | `pass123` | Tests standard shared/solo booking |
-| **Passenger (Student)** | `student_carlos` | `pass123` | Tests verified 20% Student Discount |
-| **Passenger (Senior)** | `senior_lola` | `pass123` | Tests verified 20% Senior Citizen Discount |
-| **Tricycle Driver** | `driver_pedro` | `driver123` | Tricycle Body #042 at Bayan Central Terminal |
-| **Terminal Admin** | `admin` | `admin123` | Full administrative rights & discount approvals |
-
-*You can also use the one-click demo login buttons directly on the `/login` page.*
+`python manage.py seed_data` creates the `sample-admin` administrator and three
+driver profiles. Set `DEMO_ADMIN_PASSWORD` in `.env` before seeding to enable
+the sample administrator login. Driver profiles are managed by an administrator
+and do not have login accounts.
 
 ---
 

@@ -1,24 +1,34 @@
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.shortcuts import get_object_or_404
 from .models import Terminal, DestinationZone
 from .serializers import TerminalSerializer, DestinationZoneSerializer
 from trips.models import PassengerQueueEntry, TripDispatch
+from accounts.permissions import IsTerminalAdmin
 
 class TerminalListView(generics.ListCreateAPIView):
     queryset = Terminal.objects.filter(is_active=True)
     serializer_class = TerminalSerializer
-    permission_classes = [permissions.AllowAny]
+
+    def get_permissions(self):
+        permission = permissions.AllowAny if self.request.method == 'GET' else IsTerminalAdmin
+        return [permission()]
 
 class TerminalDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Terminal.objects.all()
     serializer_class = TerminalSerializer
     lookup_field = 'code'
-    permission_classes = [permissions.AllowAny]
+    def get_permissions(self):
+        permission = permissions.AllowAny if self.request.method == 'GET' else IsTerminalAdmin
+        return [permission()]
 
 class DestinationZoneListCreateView(generics.ListCreateAPIView):
     serializer_class = DestinationZoneSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+
+    def get_permissions(self):
+        permission = permissions.AllowAny if self.request.method == 'GET' else IsTerminalAdmin
+        return [permission()]
 
     def get_queryset(self):
         terminal_id = self.request.query_params.get('terminal')
@@ -35,61 +45,70 @@ class PublicBoardSnapshotView(APIView):
         except Terminal.DoesNotExist:
             return Response({'error': 'Terminal not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Active dispatches / boarding
-        active_dispatches = TripDispatch.objects.filter(
-            terminal=terminal,
-            completed_at__isnull=True
-        ).order_by('-dispatched_at')[:5]
+        return Response(build_public_board_snapshot(terminal))
 
-        boarding_list = []
-        for d in active_dispatches:
-            numbers = list(d.passenger_entries.values_list('queue_number', flat=True))
-            boarding_list.append({
-                'dispatch_number': d.dispatch_number,
-                'trip_type': d.trip_type,
-                'body_number': d.driver.body_number,
-                'plate_number': d.driver.plate_number,
-                'driver_name': d.driver.user.get_full_name() or d.driver.user.username,
-                'queue_numbers': numbers,
-                'dispatched_at': d.dispatched_at,
-            })
 
-        # Upcoming waiting passengers
-        upcoming_regular = list(
-            PassengerQueueEntry.objects.filter(
-                terminal=terminal, trip_type='REGULAR', status='WAITING'
-            ).order_by('joined_at').values_list('queue_number', flat=True)[:10]
-        )
+class TerminalQueueSnapshotView(APIView):
+    permission_classes = [permissions.AllowAny]
 
-        upcoming_special = list(
-            PassengerQueueEntry.objects.filter(
-                terminal=terminal, trip_type='SPECIAL', status='WAITING'
-            ).order_by('joined_at').values_list('queue_number', flat=True)[:10]
-        )
+    def get(self, request, terminal_id):
+        terminal = get_object_or_404(Terminal, id=terminal_id, is_active=True)
+        return Response(build_public_board_snapshot(terminal))
 
-        # Driver queue FIFO order
-        drivers_in_queue = []
-        for d in terminal.drivers.filter(status='QUEUED').order_by('queue_entered_at'):
-            drivers_in_queue.append({
-                'body_number': d.body_number,
-                'plate_number': d.plate_number,
-                'driver_name': d.user.get_full_name() or d.user.username,
-                'rating': float(d.rating),
-            })
 
-        return Response({
-            'terminal': {
-                'id': terminal.id,
-                'name': terminal.name,
-                'code': terminal.code,
-                'address': terminal.address,
-                'regular_capacity': terminal.regular_capacity_per_tricycle,
-            },
-            'now_boarding': boarding_list,
-            'upcoming_regular': upcoming_regular,
-            'upcoming_special': upcoming_special,
-            'drivers_in_queue': drivers_in_queue,
-            'waiting_regular_count': PassengerQueueEntry.objects.filter(terminal=terminal, trip_type='REGULAR', status='WAITING').count(),
-            'waiting_special_count': PassengerQueueEntry.objects.filter(terminal=terminal, trip_type='SPECIAL', status='WAITING').count(),
-            'available_drivers_count': len(drivers_in_queue),
+def build_public_board_snapshot(terminal):
+    active_dispatches = TripDispatch.objects.filter(
+        terminal=terminal,
+        departed_at__isnull=True,
+        completed_at__isnull=True,
+        passenger_entries__status='CALLED',
+    ).distinct().order_by('-dispatched_at')[:5]
+
+    boarding_list = []
+    for index, dispatch in enumerate(active_dispatches, 1):
+        boarding_list.append({
+            'id': dispatch.id,
+            'bay_number': index,
+            'dispatch_number': dispatch.dispatch_number,
+            'trip_type': dispatch.trip_type,
+            'body_number': dispatch.driver.body_number,
+            'plate_number': dispatch.driver.plate_number,
+            'driver_name': dispatch.driver.driver_name,
+            'queue_numbers': list(dispatch.passenger_entries.filter(status='CALLED').values_list('queue_number', flat=True)),
+            'dispatched_at': dispatch.dispatched_at.isoformat(),
         })
+
+    waiting_regular = PassengerQueueEntry.objects.filter(
+        terminal=terminal, trip_type='REGULAR', status='WAITING'
+    ).order_by('joined_at')
+    waiting_special = PassengerQueueEntry.objects.filter(
+        terminal=terminal, trip_type='SPECIAL', status='WAITING'
+    ).order_by('joined_at')
+    drivers_in_queue = terminal.drivers.filter(
+        status='QUEUED', is_suspended=False
+    ).order_by('queue_entered_at')
+
+    return {
+        'terminal': {
+            'id': terminal.id,
+            'name': terminal.name,
+            'code': terminal.code,
+            'address': terminal.address,
+            'regular_capacity': terminal.regular_capacity_per_tricycle,
+        },
+        'now_boarding': boarding_list,
+        'upcoming_regular': list(waiting_regular.values_list('queue_number', flat=True)[:10]),
+        'upcoming_special': list(waiting_special.values_list('queue_number', flat=True)[:10]),
+        'drivers_in_queue': [
+            {
+                'body_number': driver.body_number,
+                'plate_number': driver.plate_number,
+                'driver_name': driver.driver_name,
+                'rating': float(driver.rating),
+            }
+            for driver in drivers_in_queue
+        ],
+        'waiting_regular_count': waiting_regular.count(),
+        'waiting_special_count': waiting_special.count(),
+        'available_drivers_count': drivers_in_queue.count(),
+    }

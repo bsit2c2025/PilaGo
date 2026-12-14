@@ -2,6 +2,9 @@ import axios from 'axios';
 
 const api = axios.create({
   baseURL: '/api',
+  withCredentials: true,
+  xsrfCookieName: 'csrftoken',
+  xsrfHeaderName: 'X-CSRFToken',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -26,13 +29,16 @@ api.interceptors.response.use(
         try {
           const res = await axios.post('/api/auth/refresh/', { refresh: refreshToken });
           localStorage.setItem('pilago_access_token', res.data.access);
+          if (res.data.refresh) {
+            localStorage.setItem('pilago_refresh_token', res.data.refresh);
+          }
           originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
           return api(originalRequest);
         } catch {
           localStorage.removeItem('pilago_access_token');
           localStorage.removeItem('pilago_refresh_token');
           localStorage.removeItem('pilago_user');
-          window.location.href = '/login';
+          window.location.href = '/';
         }
       }
     }

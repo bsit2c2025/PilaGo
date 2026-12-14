@@ -11,6 +11,9 @@ backend/db.sqlite3
 backend/media/
 backend/staticfiles/
 *.log
+.coverage
+htmlcov/
+.pytest_cache/
 
 # Node / React
 node_modules/
@@ -20,6 +23,7 @@ build/
 .eslintcache
 frontend/node_modules/
 frontend/dist/
+frontend/dev-dist/
 
 # Environment variables & local configs
 .env

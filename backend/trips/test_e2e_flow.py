@@ -27,10 +27,9 @@ class EndToEndPilaGoFlowTests(TestCase):
             distance_km=2.0
         )
 
-        # Driver Pedro
-        self.d_user = User.objects.create_user(username="driver_pedro", password="driver123", role="DRIVER")
+        # Driver Pedro is a fleet record, not an account.
         self.driver_pedro = DriverProfile.objects.create(
-            user=self.d_user,
+            driver_name="Driver Pedro",
             terminal=self.terminal,
             body_number="042",
             plate_number="ABC-1234",
@@ -69,8 +68,17 @@ class EndToEndPilaGoFlowTests(TestCase):
         self.assertEqual(res.data['base_fare'], 20.00)
         self.assertEqual(res.data['total_fare'], 20.00)
 
-        # 3. Maria joins queue
-        res_join = self.client.post('/api/queue/join/', {
+        dispatcher = User.objects.create_user(
+            username='dispatcher',
+            password='Dispatcher!Password92',
+            role='ADMIN',
+            is_staff=True,
+        )
+        self.client.force_authenticate(user=dispatcher)
+
+        # 3. Staff issues a ticket for Maria
+        res_join = self.client.post('/api/tickets/', {
+            'terminal_id': self.terminal.id,
             'destination_id': self.dest1.id,
             'trip_type': 'REGULAR'
         })
@@ -78,11 +86,12 @@ class EndToEndPilaGoFlowTests(TestCase):
         self.assertEqual(res_join.data['queue_number'], 'R-001')
         self.assertEqual(res_join.data['status'], 'WAITING')
 
-        # 4. Carlos joins queue
-        self.client.force_authenticate(user=self.p_carlos)
-        res_join_carlos = self.client.post('/api/queue/join/', {
+        # 4. Staff issues a discounted ticket for Carlos
+        res_join_carlos = self.client.post('/api/tickets/', {
+            'terminal_id': self.terminal.id,
             'destination_id': self.dest2.id,
-            'trip_type': 'REGULAR'
+            'trip_type': 'REGULAR',
+            'has_discount': True,
         })
         self.assertEqual(res_join_carlos.status_code, 201)
         self.assertEqual(res_join_carlos.data['queue_number'], 'R-002')
@@ -96,9 +105,8 @@ class EndToEndPilaGoFlowTests(TestCase):
 
         # 6. Two more passengers join to hit capacity of 4
         for i in range(3, 5):
-            u = User.objects.create_user(username=f"user_{i}")
-            self.client.force_authenticate(user=u)
-            self.client.post('/api/queue/join/', {
+            self.client.post('/api/tickets/', {
+                'terminal_id': self.terminal.id,
                 'destination_id': self.dest1.id,
                 'trip_type': 'REGULAR'
             })
@@ -107,20 +115,13 @@ class EndToEndPilaGoFlowTests(TestCase):
         self.driver_pedro.refresh_from_db()
         self.assertEqual(self.driver_pedro.status, DriverStatus.ASSIGNED)
 
-        # Check driver's active assignment endpoint
-        self.client.force_authenticate(user=self.d_user)
-        res_assign = self.client.get('/api/driver/current-assignment/')
-        self.assertEqual(res_assign.status_code, 200)
-        self.assertTrue(res_assign.data['has_assignment'])
-        self.assertEqual(len(res_assign.data['passengers']), 4)
-        # Total fare: 3 regular (₱20 each = ₱60) + 1 student (₱16) = ₱76.00
-        self.assertEqual(res_assign.data['total_fare'], 76.00)
-
-        # 8. Driver completes trip upon cash payment
-        dispatch_id = res_assign.data['dispatch_id']
-        res_complete = self.client.post(f'/api/driver/dispatch/{dispatch_id}/complete/', {
-            're_enter_queue': True
-        })
+        # 8. The administrator completes the trip and returns the tricycle to queue.
+        dispatch = TripDispatch.objects.get(driver=self.driver_pedro)
+        self.assertEqual(dispatch.total_fare, 76.00)
+        self.assertEqual(dispatch.passenger_entries.count(), 4)
+        res_depart = self.client.post(f'/api/dispatch/{dispatch.id}/depart/')
+        self.assertEqual(res_depart.status_code, 200)
+        res_complete = self.client.post(f'/api/dispatch/{dispatch.id}/complete/')
         self.assertEqual(res_complete.status_code, 200)
         self.driver_pedro.refresh_from_db()
         self.assertEqual(self.driver_pedro.status, DriverStatus.QUEUED)

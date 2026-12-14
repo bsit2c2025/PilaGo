@@ -1,7 +1,11 @@
 import React from 'react';
-import { Tag, MapPin, Info } from 'lucide-react';
+import { Tag, Info } from 'lucide-react';
 
-export default function FareBreakdownCard({ fareData, tripType, isDiscounted }) {
+export default function FareBreakdownCard({
+  fareData,
+  tripType,
+  isDiscounted,
+}) {
   if (!fareData) return null;
 
   return (
@@ -12,7 +16,7 @@ export default function FareBreakdownCard({ fareData, tripType, isDiscounted }) 
           <span>Official Fare Breakdown</span>
         </div>
         {isDiscounted && (
-          <span className="inline-flex items-center text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+          <span className="inline-flex items-center text-xs font-bold text-amber-800 bg-amber-100 px-2 py-1 rounded-md">
             <Tag className="w-3 h-3 mr-1 text-gold-700" />
             20% Statutory Discount
           </span>
@@ -22,26 +26,39 @@ export default function FareBreakdownCard({ fareData, tripType, isDiscounted }) 
       <div className="space-y-1.5 text-sm">
         <div className="flex justify-between text-gray-600">
           <span>Base Fare (First 2.0 km)</span>
-          <span className="font-semibold text-gray-900 tabular-nums">₱{fareData.base_fare?.toFixed(2)}</span>
+          <span className="font-semibold text-gray-900 tabular-nums">
+            ₱{fareData.base_fare?.toFixed(2)}
+          </span>
         </div>
 
         {fareData.extra_km > 0 && (
           <div className="flex justify-between text-gray-600">
-            <span>Extra Distance ({fareData.extra_km} km × ₱{fareData.km_rate?.toFixed(2)})</span>
-            <span className="font-semibold text-gray-900 tabular-nums">+₱{fareData.distance_charge?.toFixed(2)}</span>
+            <span>
+              Extra Distance ({fareData.extra_km} km × ₱
+              {fareData.km_rate?.toFixed(2)})
+            </span>
+            <span className="font-semibold text-gray-900 tabular-nums">
+              +₱{fareData.distance_charge?.toFixed(2)}
+            </span>
           </div>
         )}
 
         <div className="flex justify-between text-xs text-gray-500 pt-1">
           <span>Trip Type:</span>
-          <span className="font-medium text-gray-700">{tripType === 'SPECIAL' ? 'Special Solo Trip' : 'Regular Shared Trip'}</span>
+          <span className="font-medium text-gray-700">
+            {tripType === 'SPECIAL'
+              ? 'Special Solo Trip'
+              : 'Regular Shared Trip'}
+          </span>
         </div>
       </div>
 
       <div className="border-t border-gray-200 pt-3 flex items-center justify-between">
         <div>
           <span className="text-xs text-gray-500 block">Total Due</span>
-          <span className="text-[11px] font-medium text-emerald-700">Cash on Drop-off</span>
+          <span className="text-xs font-medium text-emerald-700">
+            Cash on Drop-off
+          </span>
         </div>
         <div className="text-right">
           <span className="text-2xl font-extrabold text-brand-900 tabular-nums">

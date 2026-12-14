@@ -122,11 +122,10 @@ flowchart LR
    - Clean terminal selection & destination selector with live fare preview.
    - Active Queue Card displaying large tabular queue number, status badge, and people ahead.
    - Digital Trip Ticket Modal with QR code and itemized fare receipt for cash drop-off.
-2. **Driver Portal (Mobile-First):**
-   - FIFO turn indicator ("You are #2 in line").
-   - Dispatch Boarding Bay Panel displaying assigned passengers, destinations, and total fare.
-   - Prominent **"Dispatch Now / Depart"** button with manual override capability.
-   - Availability toggle (Online, Queued, Paused).
+2. **Admin-Managed Driver Roster:**
+   - Create, edit, qualify, check in, suspend, and delete driver profiles.
+   - No driver login accounts or self-service driver portal.
+   - Preserve driver trip history when profiles are deleted.
 3. **Admin Portal (Desktop / Responsive):**
    - Terminal Operations Dashboard with live queue counts and driver rosters.
    - Destination Fare Matrix editor.

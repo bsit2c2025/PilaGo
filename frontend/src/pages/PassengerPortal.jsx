@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { QueueNumberBadge, StatusBadge } from '../components/common/StatusBadge';
+import { StatusBadge } from '../components/common/StatusBadge';
 import FareBreakdownCard from '../components/common/FareBreakdownCard';
 import TripTicketModal from '../components/common/TripTicketModal';
-import { MapPin, Users, Bike, QrCode, AlertCircle, RefreshCw } from 'lucide-react';
+import { MapPin, Users, Bike, QrCode, RefreshCw } from 'lucide-react';
 
 export default function PassengerPortal() {
   const { user } = useAuth();
@@ -17,7 +17,7 @@ export default function PassengerPortal() {
   const [destinations, setDestinations] = useState([]);
   const [selectedDestination, setSelectedDestination] = useState('');
   const [tripType, setTripType] = useState('REGULAR');
-  const [partySize, setPartySize] = useState(1);
+  const [partySize] = useState(1);
 
   const [farePreview, setFarePreview] = useState(null);
   const [activeQueue, setActiveQueue] = useState(null);
@@ -49,7 +49,7 @@ export default function PassengerPortal() {
         let target = termRes.data[0];
         if (terminalParam) {
           const match = termRes.data.find(
-            (t) => t.code === terminalParam || String(t.id) === terminalParam
+            (t) => t.code === terminalParam || String(t.id) === terminalParam,
           );
           if (match) target = match;
         }
@@ -124,7 +124,8 @@ export default function PassengerPortal() {
   };
 
   const handleCancelQueue = async () => {
-    if (!window.confirm('Are you sure you want to cancel your queue spot?')) return;
+    if (!window.confirm('Are you sure you want to cancel your queue spot?'))
+      return;
     try {
       await api.post(`/queue/${activeQueue.id}/cancel/`);
       setActiveQueue(null);
@@ -148,7 +149,9 @@ export default function PassengerPortal() {
         <div className="space-y-6">
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-subtle text-center space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-500">Terminal: {activeQueue.terminal_name}</span>
+              <span className="text-xs font-semibold text-gray-500">
+                Terminal: {activeQueue.terminal_name}
+              </span>
               <StatusBadge status={activeQueue.status} />
             </div>
 
@@ -186,10 +189,14 @@ export default function PassengerPortal() {
                   </span>
                 </div>
                 <div className="text-xs text-amber-800">
-                  Driver: <span className="font-semibold">{activeQueue.assigned_tricycle.driver_name}</span>
+                  Driver:{' '}
+                  <span className="font-semibold">
+                    {activeQueue.assigned_tricycle.driver_name}
+                  </span>
                 </div>
-                <div className="text-[11px] text-amber-700 font-medium pt-1">
-                  Please proceed to Boarding Bay 1. Show your digital ticket pass to driver.
+                <div className="text-xs text-amber-700 font-medium pt-1">
+                  Please proceed to Boarding Bay 1. Show your digital ticket
+                  pass to driver.
                 </div>
               </div>
             )}
@@ -198,7 +205,9 @@ export default function PassengerPortal() {
             <div className="border-t border-gray-100 pt-3 flex justify-between items-center text-xs text-gray-600">
               <div>
                 <span className="text-gray-400 block">Destination</span>
-                <span className="font-bold text-gray-800 text-sm">{activeQueue.destination_name}</span>
+                <span className="font-bold text-gray-800 text-sm">
+                  {activeQueue.destination_name}
+                </span>
               </div>
               <div className="text-right">
                 <span className="text-gray-400 block">Fixed Fare</span>
@@ -238,9 +247,12 @@ export default function PassengerPortal() {
         /* JOIN QUEUE FORM */
         <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-subtle space-y-6">
           <div>
-            <h2 className="text-2xl font-extrabold text-brand-900">Join Tricycle Queue</h2>
+            <h2 className="text-2xl font-extrabold text-brand-900">
+              Join Tricycle Queue
+            </h2>
             <p className="text-xs text-gray-500 mt-1">
-              Select your destination to preview the legal fare and claim your turn.
+              Select your destination to preview the legal fare and claim your
+              turn.
             </p>
           </div>
 
@@ -258,7 +270,8 @@ export default function PassengerPortal() {
               >
                 {terminals.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name} ({t.waiting_passengers_count} waiting, {t.available_drivers_count} drivers)
+                    {t.name} ({t.waiting_passengers_count} waiting,{' '}
+                    {t.available_drivers_count} drivers)
                   </option>
                 ))}
               </select>
@@ -297,9 +310,13 @@ export default function PassengerPortal() {
                       : 'border-gray-200 hover:bg-gray-50'
                   }`}
                 >
-                  <div className="font-bold text-xs text-brand-900">Regular (Shared)</div>
-                  <div className="text-[11px] text-gray-500">₱20.00 base / pax</div>
-                  <div className="text-[10px] text-brand-600 mt-1">Lines up for shared 4-seat ride</div>
+                  <div className="font-bold text-xs text-brand-900">
+                    Regular (Shared)
+                  </div>
+                  <div className="text-xs text-gray-500">₱20.00 base / pax</div>
+                  <div className="text-xs text-brand-600 mt-1">
+                    Lines up for shared 4-seat ride
+                  </div>
                 </button>
 
                 <button
@@ -311,9 +328,13 @@ export default function PassengerPortal() {
                       : 'border-gray-200 hover:bg-gray-50'
                   }`}
                 >
-                  <div className="font-bold text-xs text-amber-900">Special (Solo / Extra)</div>
-                  <div className="text-[11px] text-gray-500">₱60.00 base total</div>
-                  <div className="text-[10px] text-amber-700 mt-1">Direct private dispatch</div>
+                  <div className="font-bold text-xs text-amber-900">
+                    Special (Solo / Extra)
+                  </div>
+                  <div className="text-xs text-gray-500">₱60.00 base total</div>
+                  <div className="text-xs text-amber-700 mt-1">
+                    Direct private dispatch
+                  </div>
                 </button>
               </div>
             </div>
@@ -322,7 +343,9 @@ export default function PassengerPortal() {
             <FareBreakdownCard
               fareData={farePreview}
               tripType={tripType}
-              isDiscounted={user?.is_discount_verified && user?.discount_type !== 'NONE'}
+              isDiscounted={
+                user?.is_discount_verified && user?.discount_type !== 'NONE'
+              }
             />
 
             {/* Submit Button */}

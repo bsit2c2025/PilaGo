@@ -22,7 +22,6 @@ Custom User model extending `AbstractUser` supporting login via Email or Phone N
 ```python
 class UserRole(models.TextChoices):
     PASSENGER = 'PASSENGER', 'Passenger'
-    DRIVER = 'DRIVER', 'Driver'
     ADMIN = 'ADMIN', 'Terminal Administrator'
 
 class DiscountType(models.TextChoices):
@@ -73,7 +72,7 @@ class DriverStatus(models.TextChoices):
     PAUSED = 'PAUSED', 'On Break / Unavailable'
 
 class DriverProfile(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='driver_profile')
+    driver_name = models.CharField(max_length=150)
     terminal = models.ForeignKey(Terminal, on_delete=models.SET_NULL, null=True, blank=True, related_name='drivers')
     license_number = models.CharField(max_length=50)
     body_number = models.CharField(max_length=20) # e.g. "042" (Tricycle body number)
@@ -133,7 +132,7 @@ class TripDispatch(models.Model):
 
 | Endpoint | Method | Role | Description |
 |---|---|---|---|
-| `/api/auth/register/` | POST | Public | Register passenger or driver account |
+| `/api/auth/register/` | POST | Public | Register a passenger account |
 | `/api/auth/login/` | POST | Public | JWT login with phone/email and password |
 | `/api/auth/refresh/` | POST | Public | Refresh JWT access token |
 | `/api/users/profile/` | GET/PATCH | Auth | Read/update profile; upload discount ID |
@@ -143,9 +142,9 @@ class TripDispatch(models.Model):
 | `/api/queue/join/` | POST | Passenger | Join queue (remote or by scanning terminal QR) |
 | `/api/queue/my-status/` | GET | Passenger | Active queue entry, number, people ahead |
 | `/api/queue/cancel/` | POST | Passenger | Cancel waiting queue entry |
-| `/api/driver/check-in/` | POST | Driver | Enter terminal FIFO queue |
-| `/api/driver/status/` | PATCH | Driver | Toggle status (PAUSED / QUEUED / OFFLINE) |
-| `/api/driver/dispatch-override/`| POST | Driver | Driver manual dispatch when ready |
+| `/api/fleet/` | GET/POST/PATCH | Admin | Manage driver profiles and check-in |
+| `/api/fleet/{profile_id}/` | PATCH/DELETE | Admin | Edit or delete a driver profile |
+| `/api/dispatch/{dispatch_id}/complete/` | POST | Admin | Complete a departed trip |
 | `/api/admin/terminals/` | CRUD | Admin | Manage terminals & destination fare matrix |
 | `/api/admin/drivers/` | GET/PATCH | Admin | Manage driver approvals & roster |
 | `/api/admin/discounts/pending/`| GET/PATCH | Admin | Review & approve passenger discount IDs |

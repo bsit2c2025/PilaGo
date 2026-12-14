@@ -81,7 +81,7 @@ stateDiagram-v2
 ### Regular Trip Batching & Dispatch Algorithm:
 - **Default Tricycle Capacity:** 4 passengers.
 - **Auto-Dispatch Trigger:** When 4 passengers for compatible/same-zone destinations are accumulated, the batch automatically locks and summons Driver #1.
-- **Manual Driver Override ("Ready to Depart"):** If 2 or 3 passengers are boarded and the driver chooses not to wait for a 4th passenger, the driver clicks **"Dispatch Now"** in the Driver Portal. The system finalizes the batch immediately.
+- **Manual Dispatch Override:** The administrator can dispatch a partial compatible batch when terminal operations require it. The system records the reason and assigns the next queued tricycle.
 
 ```python
 def dispatch_next_regular_batch(terminal_id: int, driver_profile_id: int, manual_override: bool = False):

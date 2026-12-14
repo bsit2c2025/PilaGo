@@ -19,6 +19,20 @@ def generate_queue_number(terminal: Terminal, trip_type: str) -> str:
     ).count() + 1
     return f"{prefix}-{count_today:03d}"
 
+def select_regular_dispatch_entries(entries, capacity):
+    """Return the FIFO tickets that fit within a tricycle's passenger capacity."""
+    selected = []
+    passengers = 0
+    for entry in entries:
+        party_size = max(1, entry.party_size)
+        if passengers + party_size > capacity:
+            break
+        selected.append(entry)
+        passengers += party_size
+        if passengers >= capacity:
+            break
+    return selected
+
 def broadcast_board_update(terminal_id: int):
     """
     Pushes live update to the public TV queue monitor and active clients.
@@ -32,29 +46,13 @@ def broadcast_board_update(terminal_id: int):
     except Terminal.DoesNotExist:
         return
 
-    # Fetch active boarding dispatches
-    active_dispatches = TripDispatch.objects.filter(
-        terminal=terminal,
-        completed_at__isnull=True
-    ).order_by('-dispatched_at')[:5]
-
-    boarding_list = []
-    for d in active_dispatches:
-        boarding_list.append({
-            'dispatch_number': d.dispatch_number,
-            'trip_type': d.trip_type,
-            'body_number': d.driver.body_number,
-            'queue_numbers': list(d.passenger_entries.values_list('queue_number', flat=True)),
-        })
+    from terminals.views import build_public_board_snapshot
 
     data = {
         'type': 'board_refresh',
         'terminal_id': terminal_id,
         'terminal_name': terminal.name,
-        'now_boarding': boarding_list,
-        'waiting_regular_count': PassengerQueueEntry.objects.filter(terminal=terminal, trip_type=TripType.REGULAR, status=QueueStatus.WAITING).count(),
-        'waiting_special_count': PassengerQueueEntry.objects.filter(terminal=terminal, trip_type=TripType.SPECIAL, status=QueueStatus.WAITING).count(),
-        'available_drivers_count': DriverProfile.objects.filter(terminal=terminal, status=DriverStatus.QUEUED).count(),
+        **build_public_board_snapshot(terminal),
         'updated_at': timezone.now().isoformat(),
     }
 
@@ -73,6 +71,25 @@ def check_and_dispatch(terminal_id: int, manual_override: bool = False, driver_o
     terminal = Terminal.objects.get(id=terminal_id)
     now = timezone.now()
 
+    if driver_override_profile:
+        if (
+            driver_override_profile.terminal_id != terminal_id
+            or driver_override_profile.status != DriverStatus.QUEUED
+            or driver_override_profile.is_suspended
+            or TripDispatch.objects.filter(
+                driver=driver_override_profile,
+                completed_at__isnull=True,
+            ).exists()
+        ):
+            return None
+        head_driver = DriverProfile.objects.filter(
+            terminal=terminal,
+            status=DriverStatus.QUEUED,
+            is_suspended=False,
+        ).order_by('queue_entered_at', 'id').first()
+        if not head_driver or head_driver.pk != driver_override_profile.pk:
+            return None
+
     # 1. Check for SPECIAL trips first (1 passenger / booking = 1 tricycle immediately)
     waiting_special = PassengerQueueEntry.objects.filter(
         terminal=terminal,
@@ -84,7 +101,8 @@ def check_and_dispatch(terminal_id: int, manual_override: bool = False, driver_o
         # Find head driver in FIFO
         head_driver = DriverProfile.objects.filter(
             terminal=terminal,
-            status=DriverStatus.QUEUED
+            status=DriverStatus.QUEUED,
+            is_suspended=False,
         ).order_by('queue_entered_at').first()
 
         if head_driver:
@@ -107,22 +125,30 @@ def check_and_dispatch(terminal_id: int, manual_override: bool = False, driver_o
             return dispatch
 
     # 2. Check for REGULAR trips (capacity = 4 pax or manual driver override)
-    waiting_regular = list(
+    waiting_regular_all = list(
         PassengerQueueEntry.objects.filter(
             terminal=terminal,
             trip_type=TripType.REGULAR,
             status=QueueStatus.WAITING
-        ).order_by('joined_at')[:terminal.regular_capacity_per_tricycle]
+        ).order_by('joined_at', 'id')
+    )
+    passenger_count = sum(max(1, entry.party_size) for entry in waiting_regular_all)
+    waiting_regular = select_regular_dispatch_entries(
+        waiting_regular_all,
+        terminal.regular_capacity_per_tricycle,
     )
 
-    pax_count = len(waiting_regular)
-    can_dispatch = (pax_count >= terminal.regular_capacity_per_tricycle) or (manual_override and pax_count > 0)
+    can_dispatch = (
+        passenger_count >= terminal.regular_capacity_per_tricycle
+        or (manual_override and waiting_regular)
+    )
 
     if can_dispatch:
         # Select driver: either the driver who requested manual override or head FIFO driver
         assigned_driver = driver_override_profile or DriverProfile.objects.filter(
             terminal=terminal,
-            status=DriverStatus.QUEUED
+            status=DriverStatus.QUEUED,
+            is_suspended=False,
         ).order_by('queue_entered_at').first()
 
         if assigned_driver:

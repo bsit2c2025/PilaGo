@@ -89,18 +89,7 @@ export default {
   - "View Trip Ticket / QR" button.
   - "Leave Queue" safe-action button with confirmation dialog.
 
-### 4.2 Driver Portal (Mobile-First)
-- **Top Bar:** Driver body number badge (`#042`), Terminal name, Availability toggle (Online / Queued / Paused).
-- **FIFO Queue Status Card:**
-  - "Your Turn: #2 in Line" (with real-time count of total queued tricycles).
-- **Active Assignment Panel (When Called):**
-  - Alert banner: "You are assigned to Boarding Bay 1!"
-  - Trip Type badge: `REGULAR TRIP (4 Passengers)` or `SPECIAL TRIP (Solo)`.
-  - Passenger boarding list with destinations and individual fares.
-  - Total trip revenue accumulator (e.g. `Total Fare: ₱80.00`).
-  - Primary Action Button: **"Dispatch Now / Depart"** (active when 4 passengers boarded OR used as manual override when ready to leave).
-
-### 4.3 Administrator Portal (Desktop / Responsive)
+### 4.2 Administrator Portal (Desktop / Responsive)
 - **Sidebar Navigation:**
   - Overview / Dashboard
   - Terminals & Fare Matrix
@@ -108,11 +97,13 @@ export default {
   - Driver Roster & Approvals
   - Discount ID Verification
   - Reports & Analytics
+  - Driver profile create, edit, check-in, and delete actions
+  - Trip completion and boarding verification
 - **Live Terminal Monitor:** Real-time dual list showing active passenger queue alongside FIFO driver queue.
 - **Fare Matrix Manager:** Table of destination zones with distance ($d$), base fare overrides, and immediate fare simulator.
 - **Discount Approval Center:** Split view showing passenger ID upload photo, OCR/ID details, and One-Click Approve / Reject buttons.
 
-### 4.4 Public Terminal Queue Board (TV / Monitor Screen)
+### 4.3 Public Terminal Queue Board (TV / Monitor Screen)
 - **Display Resolution:** Optimized for 1080p / 4K full-screen displays in waiting sheds.
 - **Left Column:** "NOW BOARDING / SERVING"
   - Huge tabular cards for regular batches (`R-098`, `R-099`, `R-100`, `R-101`) assigned to Tricycle Body `#042`.

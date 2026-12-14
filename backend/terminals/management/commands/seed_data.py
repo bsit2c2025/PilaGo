@@ -1,183 +1,165 @@
-from django.core.management.base import BaseCommand
+from decimal import Decimal
+import os
+
 from django.contrib.auth import get_user_model
-from terminals.models import Terminal, DestinationZone
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
 from drivers.models import DriverProfile, DriverStatus
-from django.utils import timezone
+from terminals.models import DestinationZone, Terminal
+from trips.fare_calculator import calculate_trip_fare
+from trips.models import PassengerQueueEntry, QueueStatus, TripDispatch, TripType
+
 
 User = get_user_model()
 
+
 class Command(BaseCommand):
-    help = 'Seeds initial terminals, destination fare matrix, and test users.'
+    help = 'Create one terminal and synthetic data for local demonstrations.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--reset',
+            action='store_true',
+            help='Delete only records belonging to the sample-terminal demo before reseeding.',
+        )
+
+    @transaction.atomic
     def handle(self, *args, **options):
-        self.stdout.write('Seeding PilaGo initial data...')
+        self.stdout.write('Loading synthetic PilaGo demonstration data...')
 
-        # 1. Admin
-        admin, created = User.objects.get_or_create(
-            username='admin',
+        if options['reset']:
+            sample_terminal = Terminal.objects.filter(code='sample-terminal').first()
+            if sample_terminal:
+                TripDispatch.objects.filter(terminal=sample_terminal).delete()
+                PassengerQueueEntry.objects.filter(terminal=sample_terminal).delete()
+                DriverProfile.objects.filter(terminal=sample_terminal).delete()
+                sample_terminal.delete()
+            self.stdout.write('Reset existing sample-terminal records.')
+
+        administrator = self._get_sample_user(
+            'sample-admin',
             defaults={
-                'email': 'admin@pilago.ph',
-                'first_name': 'Terminal',
-                'last_name': 'Admin',
+                'first_name': 'Sample',
+                'last_name': 'Administrator',
                 'role': 'ADMIN',
                 'is_staff': True,
                 'is_superuser': True,
-            }
+            },
         )
-        if created:
-            admin.set_password('admin123')
-            admin.save()
-            self.stdout.write(self.style.SUCCESS('Created admin user (admin / admin123)'))
+        demo_password = os.environ.get('DEMO_ADMIN_PASSWORD', '').strip()
+        if demo_password:
+            administrator.set_password(demo_password)
+            administrator.save(update_fields=['password'])
 
-        # 2. Terminals
-        term1, _ = Terminal.objects.get_or_create(
-            code='bayan-central',
+        terminal, _ = Terminal.objects.get_or_create(
+            code='sample-terminal',
             defaults={
-                'name': 'Bayan Central Terminal',
-                'address': 'Rizal Avenue cor. Bonifacio St., City Proper',
-                'latitude': 14.5995,
-                'longitude': 120.9842,
+                'name': 'Sample Terminal',
+                'address': 'Sample terminal address',
                 'regular_capacity_per_tricycle': 4,
-            }
+            },
         )
 
-        term2, _ = Terminal.objects.get_or_create(
-            code='north-junction',
-            defaults={
-                'name': 'North Highway Junction Terminal',
-                'address': 'MacArthur Highway cor. Diversion Rd.',
-                'latitude': 14.6500,
-                'longitude': 120.9900,
-                'regular_capacity_per_tricycle': 4,
-            }
-        )
-
-        # 3. Destinations for Bayan Central
-        destinations_data = [
-            ("City Hall & Public Market", 1.50, None),
-            ("Provincial High School", 2.00, None),
-            ("Fisherman's Wharf / Baywalk", 3.20, None),
-            ("Barangay San Isidro", 4.50, None),
-            ("Regional Hospital & Medical Center", 6.00, None),
-            ("San Roque Chapel & Plaza", 2.80, None),
-        ]
-
-        for name, dist, override in destinations_data:
-            DestinationZone.objects.get_or_create(
-                terminal=term1,
+        destinations = []
+        for name, distance, shared_fare, solo_fare in (
+            ('Sample Destination A', Decimal('1.50'), Decimal('18.00'), Decimal('55.00')),
+            ('Sample Destination B', Decimal('3.00'), Decimal('24.00'), Decimal('70.00')),
+            ('Sample Destination C', Decimal('4.50'), Decimal('30.00'), Decimal('90.00')),
+        ):
+            destination, _ = DestinationZone.objects.get_or_create(
+                terminal=terminal,
                 name=name,
-                defaults={'distance_km': dist, 'base_fare_override': override}
+                defaults={
+                    'distance_km': distance,
+                    'shared_fare_override': shared_fare,
+                    'solo_fare_override': solo_fare,
+                },
             )
+            destination.distance_km = distance
+            destination.shared_fare_override = shared_fare
+            destination.solo_fare_override = solo_fare
+            destination.save(update_fields=['distance_km', 'shared_fare_override', 'solo_fare_override'])
+            destinations.append(destination)
 
-        # Destinations for North Junction
-        DestinationZone.objects.get_or_create(
-            terminal=term2,
-            name="Central Terminal Transfer",
-            defaults={'distance_km': 2.50}
-        )
-        DestinationZone.objects.get_or_create(
-            terminal=term2,
-            name="Agri-Industrial Park",
-            defaults={'distance_km': 5.00}
-        )
+        drivers = []
+        for number in range(1, 4):
+            suffix = f'{number:03d}'
+            driver, _ = DriverProfile.objects.get_or_create(
+                terminal=terminal,
+                body_number=suffix,
+                defaults={
+                    'driver_name': f'Sample Driver {suffix}',
+                    'license_number': f'SAMPLE-LICENSE-{suffix}',
+                    'plate_number': f'SAMPLE-PLATE-{suffix}',
+                    'status': DriverStatus.OFFLINE,
+                },
+            )
+            update_fields = []
+            if driver.terminal_id != terminal.id:
+                driver.terminal = terminal
+                update_fields.append('terminal')
+            if (
+                driver.status in {DriverStatus.ASSIGNED, DriverStatus.ON_TRIP}
+                and not TripDispatch.objects.filter(
+                    driver=driver,
+                    completed_at__isnull=True,
+                ).exists()
+            ):
+                driver.status = DriverStatus.OFFLINE
+                driver.queue_entered_at = None
+                update_fields.extend(['status', 'queue_entered_at'])
+            if update_fields:
+                driver.save(update_fields=update_fields)
+            drivers.append(driver)
 
-        # 4. Drivers
-        d1_user, _ = User.objects.get_or_create(
-            username='driver_pedro',
+        ticket_subject = self._get_sample_user(
+            'sample-ticket-subject',
             defaults={
-                'email': 'pedro@driver.pilago.ph',
-                'first_name': 'Pedro',
-                'last_name': 'Penduko',
-                'phone_number': '09171234567',
-                'role': 'DRIVER',
-            }
-        )
-        d1_user.set_password('driver123')
-        d1_user.save()
-
-        DriverProfile.objects.get_or_create(
-            user=d1_user,
-            defaults={
-                'terminal': term1,
-                'license_number': 'N01-12-987654',
-                'body_number': '042',
-                'plate_number': 'ABC-1234',
-                'status': DriverStatus.QUEUED,
-                'queue_entered_at': timezone.now(),
-            }
-        )
-
-        d2_user, _ = User.objects.get_or_create(
-            username='driver_juan',
-            defaults={
-                'email': 'juan@driver.pilago.ph',
-                'first_name': 'Juan',
-                'last_name': 'Tamad',
-                'phone_number': '09187654321',
-                'role': 'DRIVER',
-            }
-        )
-        d2_user.set_password('driver123')
-        d2_user.save()
-
-        DriverProfile.objects.get_or_create(
-            user=d2_user,
-            defaults={
-                'terminal': term1,
-                'license_number': 'N01-14-112233',
-                'body_number': '019',
-                'plate_number': 'XYZ-5678',
-                'status': DriverStatus.QUEUED,
-                'queue_entered_at': timezone.now() + timezone.timedelta(minutes=5),
-            }
-        )
-
-        # 5. Passengers
-        # Regular
-        p1, _ = User.objects.get_or_create(
-            username='passenger_maria',
-            defaults={
-                'email': 'maria@passenger.pilago.ph',
-                'first_name': 'Maria',
-                'last_name': 'Clara',
-                'phone_number': '09201112233',
+                'first_name': '—',
                 'role': 'PASSENGER',
-                'discount_type': 'NONE',
-            }
+                'is_active': False,
+            },
         )
-        p1.set_password('pass123')
-        p1.save()
-
-        # Student Discounted
-        p2, _ = User.objects.get_or_create(
-            username='student_carlos',
+        destination = destinations[1]
+        party_size = 2
+        fare = calculate_trip_fare(
+            distance_km=destination.distance_km,
+            trip_type=TripType.REGULAR,
+            base_override=destination.base_fare_override,
+        )
+        party_total = Decimal(str(fare['total_fare'])) * party_size
+        PassengerQueueEntry.objects.get_or_create(
+            terminal=terminal,
+            queue_number='DEMO-001',
             defaults={
-                'email': 'carlos@student.pilago.ph',
-                'first_name': 'Carlos',
-                'last_name': 'Perez',
-                'phone_number': '09203334455',
-                'role': 'PASSENGER',
-                'discount_type': 'STUDENT',
-                'is_discount_verified': True,
-            }
+                'user': ticket_subject,
+                'destination': destination,
+                'trip_type': TripType.REGULAR,
+                'party_size': party_size,
+                'status': QueueStatus.WAITING,
+                'distance_km': destination.distance_km,
+                'is_discounted': False,
+                'per_passenger_fare': Decimal(str(fare['total_fare'])),
+                'computed_fare': party_total,
+            },
         )
-        p2.set_password('pass123')
-        p2.save()
 
-        # Senior Discounted
-        p3, _ = User.objects.get_or_create(
-            username='senior_lola',
-            defaults={
-                'email': 'lola@senior.pilago.ph',
-                'first_name': 'Lourdes',
-                'last_name': 'Reyes',
-                'phone_number': '09205556677',
-                'role': 'PASSENGER',
-                'discount_type': 'SENIOR',
-                'is_discount_verified': True,
-            }
+        self.stdout.write(
+            self.style.SUCCESS(
+                f'Created or retained 1 sample terminal, {len(destinations)} destinations, '
+                f'{len(drivers)} drivers, and 1 ticket. Administrator: {administrator.username}.'
+            )
         )
-        p3.set_password('pass123')
-        p3.save()
+        self.stdout.write(
+            'The sample administrator has no usable password. Set one with '
+            '`python manage.py changepassword sample-admin` before signing in.'
+        )
 
-        self.stdout.write(self.style.SUCCESS('Successfully seeded PilaGo data!'))
+    @staticmethod
+    def _get_sample_user(username, *, defaults):
+        user, created = User.objects.get_or_create(username=username, defaults=defaults)
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
+        return user

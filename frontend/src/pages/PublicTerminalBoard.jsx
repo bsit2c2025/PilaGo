@@ -1,18 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import api from '../api/client';
-import { Tv, Volume2, VolumeX, Bike, Users, Clock } from 'lucide-react';
+import { Volume2, VolumeX, Bike, Users, Clock } from 'lucide-react';
 
 export default function PublicTerminalBoard() {
   const { terminalCode } = useParams();
   const code = terminalCode || 'bayan-central';
   const [boardData, setBoardData] = useState(null);
+  const [boardStatus, setBoardStatus] = useState('loading');
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [audioEnabled, setAudioEnabled] = useState(true);
   const previousBoardingRef = useRef([]);
 
   // Play subtle web audio notification chime
-  const playChime = () => {
+  const playChime = useCallback(() => {
     if (!audioEnabled) return;
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -20,7 +22,10 @@ export default function PublicTerminalBoard() {
       const gain = audioCtx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
-      osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.3); // A5
+      osc.frequency.exponentialRampToValueAtTime(
+        880,
+        audioCtx.currentTime + 0.3,
+      ); // A5
       gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
       osc.connect(gain);
@@ -30,30 +35,46 @@ export default function PublicTerminalBoard() {
     } catch (e) {
       console.warn('Audio chime blocked or unsupported', e);
     }
-  };
+  }, [audioEnabled]);
 
-  const fetchBoardData = async () => {
+  const fetchBoardData = useCallback(async () => {
     try {
       const res = await api.get(`/public/board/${code}/`);
       const newData = res.data;
 
       // Check if new boarding entries arrived
-      const prevIds = (previousBoardingRef.current || []).map((b) => b.dispatch_number).join(',');
-      const newIds = (newData.now_boarding || []).map((b) => b.dispatch_number).join(',');
+      const prevIds = (previousBoardingRef.current || [])
+        .map((b) => b.dispatch_number)
+        .join(',');
+      const newIds = (newData.now_boarding || [])
+        .map((b) => b.dispatch_number)
+        .join(',');
       if (prevIds !== newIds && newData.now_boarding?.length > 0) {
         playChime();
       }
       previousBoardingRef.current = newData.now_boarding;
       setBoardData(newData);
+      setLastUpdatedAt(new Date());
+      setBoardStatus('live');
     } catch (e) {
       console.error('Failed to update public board', e);
+      setBoardStatus((current) => (current === 'loading' ? 'error' : 'stale'));
     }
-  };
+  }, [code, playChime]);
 
   useEffect(() => {
     fetchBoardData();
-    const pollInterval = setInterval(fetchBoardData, 3000);
+    let pollInterval = null;
     const timeInterval = setInterval(() => setCurrentTime(new Date()), 1000);
+    const startPolling = () => {
+      if (pollInterval) return;
+      pollInterval = setInterval(fetchBoardData, 3000);
+    };
+    const stopPolling = () => {
+      if (!pollInterval) return;
+      clearInterval(pollInterval);
+      pollInterval = null;
+    };
 
     // Setup WebSocket
     let ws;
@@ -61,22 +82,34 @@ export default function PublicTerminalBoard() {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${protocol}//${window.location.host}/ws/terminal/${code}/board/`;
       ws = new WebSocket(wsUrl);
+      ws.onopen = stopPolling;
       ws.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
           if (payload.type === 'board_refresh') {
             fetchBoardData();
           }
-        } catch (e) {}
+        } catch (e) {
+          console.error('Invalid live board message', e);
+        }
       };
-    } catch (e) {}
+      ws.onerror = startPolling;
+      ws.onclose = startPolling;
+    } catch (e) {
+      console.warn('Live board connection unavailable', e);
+      startPolling();
+    }
+    const connectTimeout = setTimeout(() => {
+      if (ws?.readyState !== WebSocket.OPEN) startPolling();
+    }, 3000);
 
     return () => {
-      clearInterval(pollInterval);
+      clearTimeout(connectTimeout);
+      stopPolling();
       clearInterval(timeInterval);
       if (ws) ws.close();
     };
-  }, [code]);
+  }, [code, fetchBoardData]);
 
   return (
     <div className="min-h-screen bg-[#101923] text-white flex flex-col font-sans select-none overflow-hidden">
@@ -91,8 +124,14 @@ export default function PublicTerminalBoard() {
               {boardData?.terminal?.name || 'PilaGo Terminal'}
             </h1>
             <p className="text-xs text-[#B7C4D0] font-semibold flex items-center mt-0.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse mr-2" />
-              LIVE QUEUE & DISPATCH BOARD
+              <span
+                className={`w-2.5 h-2.5 rounded-full mr-2 ${boardStatus === 'live' ? 'bg-emerald-400 animate-pulse' : boardStatus === 'loading' ? 'bg-amber-400 animate-pulse' : 'bg-red-400'}`}
+              />
+              {boardStatus === 'live'
+                ? `LIVE QUEUE & DISPATCH BOARD${lastUpdatedAt ? ` · UPDATED ${lastUpdatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}`
+                : boardStatus === 'loading'
+                  ? 'LOADING LIVE QUEUE'
+                  : 'CONNECTION LOST · SHOWING LAST KNOWN QUEUE'}
             </p>
           </div>
         </div>
@@ -101,17 +140,34 @@ export default function PublicTerminalBoard() {
           <button
             onClick={() => setAudioEnabled(!audioEnabled)}
             className="p-3 bg-[#1D2D3D] hover:bg-[#283C52] text-gray-300 rounded-xl transition"
-            title={audioEnabled ? 'Mute announcement chime' : 'Enable announcement chime'}
+            title={
+              audioEnabled
+                ? 'Mute announcement chime'
+                : 'Enable announcement chime'
+            }
           >
-            {audioEnabled ? <Volume2 className="w-5 h-5 text-emerald-400" /> : <VolumeX className="w-5 h-5 text-gray-500" />}
+            {audioEnabled ? (
+              <Volume2 className="w-5 h-5 text-emerald-400" />
+            ) : (
+              <VolumeX className="w-5 h-5 text-gray-500" />
+            )}
           </button>
 
           <div className="text-right border-l border-[#344657] pl-6">
             <div className="text-2xl font-extrabold tabular-nums tracking-wider text-[#F4F7FA]">
-              {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              {currentTime.toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })}
             </div>
             <div className="text-xs text-[#B7C4D0] font-medium">
-              {currentTime.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+              {currentTime.toLocaleDateString([], {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
             </div>
           </div>
         </div>
@@ -132,7 +188,33 @@ export default function PublicTerminalBoard() {
               </span>
             </div>
 
-            {boardData?.now_boarding?.length > 0 ? (
+            {boardStatus === 'loading' && !boardData ? (
+              <div
+                className="py-24 text-center space-y-3"
+                role="status"
+                aria-live="polite"
+              >
+                <Clock className="w-12 h-12 text-amber-400 mx-auto animate-pulse" />
+                <h2 className="text-xl font-bold text-gray-200">
+                  Loading Queue
+                </h2>
+                <p className="text-xs text-gray-400">
+                  {' '}
+                  Waiting for the terminal&apos;s current dispatch status.
+                </p>
+              </div>
+            ) : boardStatus === 'error' && !boardData ? (
+              <div className="py-24 text-center space-y-3" role="alert">
+                <Clock className="w-12 h-12 text-red-400 mx-auto" />
+                <h2 className="text-xl font-bold text-white">
+                  Cannot Load Queue
+                </h2>
+                <p className="text-xs text-gray-300">
+                  The board is retrying automatically. Do not use this screen
+                  until it reconnects.
+                </p>
+              </div>
+            ) : boardData?.now_boarding?.length > 0 ? (
               <div className="grid grid-cols-2 gap-6">
                 {boardData.now_boarding.map((item, idx) => (
                   <div
@@ -144,19 +226,21 @@ export default function PublicTerminalBoard() {
                         Tricycle #{item.body_number}
                       </div>
                       <span className="text-xs text-emerald-400 font-bold uppercase tracking-wider">
-                        BAY 1
+                        {item.bay_number
+                          ? `BAY ${item.bay_number}`
+                          : 'ASSIGNED TRICYCLE'}
                       </span>
                     </div>
 
                     <div className="mb-4">
-                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
+                      <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1">
                         Called Queue Numbers
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {item.queue_numbers?.map((num, i) => (
                           <span
                             key={i}
-                            className="bg-[#101923] text-white font-black text-2xl px-4 py-2 rounded-xl border border-gray-700 tabular-nums shadow-inner"
+                            className="bg-[#101923] text-white font-black text-[72px] leading-none px-5 py-3 rounded-xl border border-gray-700 tabular-nums shadow-inner"
                           >
                             {num}
                           </span>
@@ -165,8 +249,18 @@ export default function PublicTerminalBoard() {
                     </div>
 
                     <div className="border-t border-gray-700/60 pt-3 flex justify-between text-xs text-gray-400">
-                      <span>Driver: <strong className="text-white">{item.driver_name}</strong></span>
-                      <span>Plate: <strong className="text-white">{item.plate_number}</strong></span>
+                      <span>
+                        Driver:{' '}
+                        <strong className="text-white">
+                          {item.driver_name}
+                        </strong>
+                      </span>
+                      <span>
+                        Plate:{' '}
+                        <strong className="text-white">
+                          {item.plate_number}
+                        </strong>
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -174,7 +268,9 @@ export default function PublicTerminalBoard() {
             ) : (
               <div className="py-24 text-center space-y-3">
                 <Clock className="w-12 h-12 text-gray-600 mx-auto animate-pulse" />
-                <h3 className="text-xl font-bold text-gray-400">All Tricycles Dispatched</h3>
+                <h3 className="text-xl font-bold text-gray-400">
+                  All Tricycles Dispatched
+                </h3>
                 <p className="text-xs text-gray-500">
                   Waiting for next regular passenger batch or driver arrival.
                 </p>
@@ -185,21 +281,27 @@ export default function PublicTerminalBoard() {
           {/* Footer Terminal Stats Banner */}
           <div className="bg-[#101923] rounded-2xl p-4 border border-[#344657] flex justify-around text-center text-xs">
             <div>
-              <span className="text-gray-400 block text-[11px]">Regular Waiting</span>
+              <span className="text-gray-400 block text-xs">
+                Regular Waiting
+              </span>
               <span className="text-2xl font-extrabold text-white tabular-nums">
                 {boardData?.waiting_regular_count || 0}
               </span>
             </div>
             <div className="border-r border-gray-800" />
             <div>
-              <span className="text-gray-400 block text-[11px]">Special Waiting</span>
+              <span className="text-gray-400 block text-xs">
+                Special Waiting
+              </span>
               <span className="text-2xl font-extrabold text-[#E5A928] tabular-nums">
                 {boardData?.waiting_special_count || 0}
               </span>
             </div>
             <div className="border-r border-gray-800" />
             <div>
-              <span className="text-gray-400 block text-[11px]">Available Tricycles</span>
+              <span className="text-gray-400 block text-xs">
+                Available Tricycles
+              </span>
               <span className="text-2xl font-extrabold text-emerald-400 tabular-nums">
                 {boardData?.available_drivers_count || 0}
               </span>
@@ -235,7 +337,9 @@ export default function PublicTerminalBoard() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-xs text-gray-500 italic py-2">Queue is clear</div>
+                  <div className="text-xs text-gray-500 italic py-2">
+                    Queue is clear
+                  </div>
                 )}
               </div>
 
@@ -256,13 +360,15 @@ export default function PublicTerminalBoard() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-xs text-gray-500 italic py-2">No special requests</div>
+                  <div className="text-xs text-gray-500 italic py-2">
+                    No special requests
+                  </div>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="text-[11px] text-gray-500 text-center pt-4">
+          <div className="text-xs text-gray-500 text-center pt-4">
             PilaGo Municipal Transit System · Fair & Transparent Turns
           </div>
         </section>

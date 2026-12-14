@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LogOut, User, Tv, Shield, Bike, Users } from 'lucide-react';
+import { LogOut, Tv, Shield, Users } from 'lucide-react';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -22,8 +22,12 @@ export default function Navbar() {
             <span className="text-gold-500">P</span>G
           </div>
           <div>
-            <span className="text-xl font-extrabold tracking-tight text-brand-900">Pila<span className="text-brand-600">Go</span></span>
-            <span className="hidden sm:inline-block text-xs text-gray-500 ml-2 px-2 py-0.5 bg-brand-50 rounded-full font-medium">Tricycle Queue & Fare</span>
+            <span className="text-xl font-extrabold tracking-tight text-brand-900">
+              Pila<span className="text-brand-600">Go</span>
+            </span>
+            <span className="hidden sm:inline-block text-xs text-gray-500 ml-2 px-2 py-0.5 bg-brand-50 rounded-full font-medium">
+              Tricycle Queue & Fare
+            </span>
           </div>
         </Link>
 
@@ -46,7 +50,9 @@ export default function Navbar() {
                 <Link
                   to="/admin"
                   className={`text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center ${
-                    location.pathname === '/admin' ? 'bg-brand-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                    location.pathname === '/admin'
+                      ? 'bg-brand-900 text-white'
+                      : 'text-gray-700 hover:bg-gray-100'
                   }`}
                 >
                   <Shield className="w-3.5 h-3.5 mr-1" />
@@ -54,22 +60,12 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {user.role === 'DRIVER' && (
-                <Link
-                  to="/driver"
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center ${
-                    location.pathname === '/driver' ? 'bg-brand-900 text-white' : 'text-gray-700 hover:bg-gray-100'
-                  }`}
-                >
-                  <Bike className="w-3.5 h-3.5 mr-1 text-gold-500" />
-                  Driver View
-                </Link>
-              )}
-
               <Link
                 to="/passenger"
                 className={`text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center ${
-                  location.pathname === '/passenger' ? 'bg-brand-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                  location.pathname === '/passenger'
+                    ? 'bg-brand-900 text-white'
+                    : 'text-gray-700 hover:bg-gray-100'
                 }`}
               >
                 <Users className="w-3.5 h-3.5 mr-1" />
@@ -79,9 +75,12 @@ export default function Navbar() {
               {/* User Chip */}
               <div className="flex items-center space-x-2 border-l border-gray-200 pl-3">
                 <div className="text-right hidden md:block">
-                  <div className="text-xs font-bold text-gray-900">{user.full_name || user.username}</div>
-                  <div className="text-[10px] uppercase font-semibold text-brand-600 tracking-wider">
-                    {user.role} {user.is_discount_verified && `• ${user.discount_type}`}
+                  <div className="text-xs font-bold text-gray-900">
+                    {user.full_name || user.username}
+                  </div>
+                  <div className="text-xs uppercase font-semibold text-brand-600 tracking-wider">
+                    {user.role}{' '}
+                    {user.is_discount_verified && `• ${user.discount_type}`}
                   </div>
                 </div>
                 <button

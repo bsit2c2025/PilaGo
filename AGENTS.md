@@ -6,12 +6,15 @@ PilaGo is a Django and React application. The backend lives in `backend/`: `pila
 
 ## Build, Test, and Development Commands
 
-- Backend setup: `cd backend && python3 -m venv venv`, activate the environment, then `pip install -r requirements.txt`.
-- Initialize and run backend: from `backend/`, use `python manage.py migrate`, `python manage.py seed_data`, and `python manage.py runserver 8000`.
+- Do not use Docker or Docker Compose for this project. Keep the demo local and simple: Django, SQLite, and Vite.
+- Setup: copy `.env.example` to `.env`, create `backend/venv`, install `backend/requirements.txt`, and run `npm install` in `frontend/`.
+- Start the demo from the repository root with `./start.sh`. It applies migrations, loads sample data, and starts both local servers.
+- Create an administrator with `backend/venv/bin/python backend/manage.py createsuperuser` after the first startup.
 - Run backend tests: from `backend/`, use `python manage.py test`.
 - Run frontend locally: from `frontend/`, use `npm install` and `npm run dev`.
 - Build frontend: from `frontend/`, use `npm run build`.
-- Run both containers: from the repository root, use `docker compose up --build`.
+
+Avoid adding containers, database services, or setup layers unless the user explicitly asks for them.
 
 ## Coding Style & Naming Conventions
 
